@@ -1,16 +1,47 @@
-# Starter pipeline
-# Start with a minimal pipeline that you can customize to build and deploy your code.
-# Add steps that build, run tests, deploy, and more:
-# https://aka.ms/yaml
+# Build and release pipeline for ChilliSource.Cloud.Web.MVC.
+#
+# The Cake script (build/build.cake) decides what to publish from the branch ref:
+#   develop            -> package pushed to NUGET_SOURCE as a prerelease (alpha)
+#   master             -> package pushed to MYGET_SOURCE, GitHub release created for the milestone
+#   refs/tags/<semver> -> package pushed to NUGET_SOURCE, GitHub release assets added and closed
 
 trigger:
-- develop
+  branches:
+    include:
+      - develop
+      - master
+  tags:
+    include:
+      - '*'
+
+pr:
+  branches:
+    include:
+      - develop
+      - master
 
 pool:
   vmImage: 'windows-2022'
 
 steps:
+- checkout: self
+  # GitVersion derives the version from the commit and tag history. The agent's default shallow
+  # fetch hides both, so it either fails outright or computes a wrong version.
+  fetchDepth: 0
+  fetchTags: true
+
 - task: PowerShell@2
+  displayName: 'Cake build, test and publish'
   inputs:
     filePath: 'build/build.ps1'
     workingDirectory: 'build'
+  env:
+    # Secret variables are not placed in the process environment automatically, so every secret
+    # the Cake script reads has to be mapped here by hand. Define these as secret variables on
+    # the pipeline (or in a linked variable group); build.cake reports any that are missing.
+    MYGET_APIKEY: $(MYGET_APIKEY)
+    MYGET_SOURCE: $(MYGET_SOURCE)
+    NUGET_APIKEY: $(NUGET_APIKEY)
+    NUGET_SOURCE: $(NUGET_SOURCE)
+    GITHUB_USERNAME: $(GITHUB_USERNAME)
+    GITHUB_TOKEN: $(GITHUB_TOKEN)
