@@ -13,9 +13,8 @@ using System.Text.RegularExpressions;
 // TOOLS
 //////////////////////////////////////////////////////////////////////
 
-#tool "GitReleaseManager"
+#tool "nuget:?package=GitReleaseManager&version=0.20.0"
 #tool "nuget:?package=GitVersion.CommandLine&version=5.8.1"
-#tool "GitLink"
 using Cake.Common.Build.TeamCity;
 using Cake.Core.IO;
 using System.IO;
@@ -185,6 +184,9 @@ var tags = config.Value<JArray>("tags").Values<string>().ToList();
 
 // Artifacts
 var artifactDirectory = "./artifacts/";
+// GitReleaseManager runs with ./build as its working directory, so it has to be pointed at
+// the repository root or it never finds GitReleaseManager.yaml ("[WRN] Yaml not found").
+var repositoryRoot = MakeAbsolute(Directory("../")).FullPath;
 var packageWhitelist = config.Value<JArray>("packageWhiteList").Values<string>();
 
 var buildSolution = config.Value<string>("solutionFile");
@@ -435,9 +437,12 @@ Task("PublishPackages")
 			var packagePath = artifactDirectory + File(string.Concat(package, ".", nugetVersion, ".nupkg"));
 
 			// Push the package.
+			// SkipDuplicate keeps a re-run harmless: when a later task fails and the build is
+			// restarted, a version already on the feed is skipped instead of failing with a 409.
 			NuGetPush(packagePath, new NuGetPushSettings {
 				Source = source,
-				ApiKey = apiKey
+				ApiKey = apiKey,
+				SkipDuplicate = true
 			});
 		}
 
@@ -477,7 +482,8 @@ Task("CreateRelease")
 			Milestone         = majorMinorPatch,
 			Name              = majorMinorPatch,
 			Prerelease        = true,
-			TargetCommitish   = "master"
+			TargetCommitish   = "master",
+			TargetDirectory   = repositoryRoot
 		});
 	};
 
@@ -516,10 +522,10 @@ Task("PublishRelease")
 			// only push the package which was created during this build run.
 			var packagePath = artifactDirectory + File(string.Concat(package, ".", nugetVersion, ".nupkg"));
 
-			GitReleaseManagerAddAssets(token, githubOwner, githubRepository, majorMinorPatch, packagePath);
+			GitReleaseManagerAddAssets(token, githubOwner, githubRepository, majorMinorPatch, packagePath, new GitReleaseManagerAddAssetsSettings { TargetDirectory = repositoryRoot });
 		}
 
-		GitReleaseManagerClose(token, githubOwner, githubRepository, majorMinorPatch);
+		GitReleaseManagerClose(token, githubOwner, githubRepository, majorMinorPatch, new GitReleaseManagerCloseMilestoneSettings { TargetDirectory = repositoryRoot });
 	}; 
 })
 .OnError(exception => {
