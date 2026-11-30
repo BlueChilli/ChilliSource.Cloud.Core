@@ -1,8 +1,8 @@
 # Build and release pipeline for ChilliSource.Cloud.Web.MVC.
 #
 # The Cake script (build/build.cake) decides what to publish from the branch ref:
-#   develop            -> package pushed to NUGET_SOURCE as a prerelease (alpha)
-#   master             -> package pushed to MYGET_SOURCE, GitHub release created for the milestone
+#   develop            -> prerelease package (2.0.0-alpha.N) pushed to NUGET_SOURCE
+#   master             -> release package (2.0.0) pushed to NUGET_SOURCE, GitHub release created
 #   refs/tags/<semver> -> package pushed to NUGET_SOURCE, GitHub release assets added and closed
 
 trigger:
@@ -39,8 +39,6 @@ steps:
     # Secret variables are not placed in the process environment automatically, so every secret
     # the Cake script reads has to be mapped here by hand. Define these as secret variables on
     # the pipeline (or in a linked variable group); build.cake reports any that are missing.
-    MYGET_APIKEY: $(MYGET_APIKEY)
-    MYGET_SOURCE: $(MYGET_SOURCE)
     NUGET_APIKEY: $(NUGET_APIKEY)
     NUGET_SOURCE: $(NUGET_SOURCE)
     GITHUB_USERNAME: $(GITHUB_USERNAME)

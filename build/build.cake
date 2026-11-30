@@ -394,41 +394,21 @@ Task("PublishPackages")
 {
 	using(BuildBlock("Package"))
 	{
-		string apiKey;
-		string source;
-
-		if (isReleaseBranch && !isTagged)
+		// Every branch publishes to the same NuGet feed. GitVersion already separates the builds
+		// by version - develop produces 2.0.0-alpha.N, master and tags produce 2.0.0 - so the
+		// second feed earned nothing. MyGet is no longer used, and its credentials were never
+		// configured on the pipeline, so routing master to it failed every master build.
+		var apiKey = GetSecret("NUGET_APIKEY");
+		if (string.IsNullOrEmpty(apiKey))
 		{
-			// Resolve the API key.
-			apiKey = GetSecret("MYGET_APIKEY");
-			if (string.IsNullOrEmpty(apiKey))
-			{
-				throw new Exception("The MYGET_APIKEY environment variable is not defined.");
-			}
-
-			source = GetSecret("MYGET_SOURCE");
-			if (string.IsNullOrEmpty(source))
-			{
-				throw new Exception("The MYGET_SOURCE environment variable is not defined.");
-			}
-		}
-		else 
-		{
-			// Resolve the API key.
-			apiKey = GetSecret("NUGET_APIKEY");
-			if (string.IsNullOrEmpty(apiKey))
-			{
-				throw new Exception("The NUGET_APIKEY environment variable is not defined.");
-			}
-
-			source = GetSecret("NUGET_SOURCE");
-			if (string.IsNullOrEmpty(source))
-			{
-				throw new Exception("The NUGET_SOURCE environment variable is not defined.");
-			}
+			throw new Exception("The NUGET_APIKEY environment variable is not defined.");
 		}
 
-
+		var source = GetSecret("NUGET_SOURCE");
+		if (string.IsNullOrEmpty(source))
+		{
+			throw new Exception("The NUGET_SOURCE environment variable is not defined.");
+		}
 
 		// only push whitelisted packages.
 		foreach(var package in packageWhitelist)
