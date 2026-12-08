@@ -721,8 +721,27 @@ namespace ChilliSource.Cloud.Core.Distributed
                     return false;
 
                 executionInfoLocal.LastRunAt = lastRunAt;
+                executionInfoLocal.Run = new TaskRunInfo(taskDefinition.Id, taskDefinition.RecurrentTaskId, lastRunAt,
+                    () => LoadPreviousStartedAt(taskDefinition.Id, taskDefinition.RecurrentTaskId));
 
                 return true;
+            }
+        }
+
+        //Start of the latest earlier run of the same recurrent task, whatever its status. Recurrent runs never overlap.
+        private DateTime? LoadPreviousStartedAt(int singleTaskId, int? recurrentTaskId)
+        {
+            if (recurrentTaskId == null)
+                return null;
+
+            using (var tr = new TransactionScope(TransactionScopeOption.Suppress, TransactionScopeAsyncFlowOption.Enabled))
+            using (var context = _taskManager.CreateRepository())
+            {
+                return context.SingleTasks
+                    .Where(t => t.RecurrentTaskId == recurrentTaskId && t.Id < singleTaskId && t.LastRunAt != null)
+                    .OrderByDescending(t => t.Id)
+                    .Select(t => t.LastRunAt)
+                    .FirstOrDefault();
             }
         }
 

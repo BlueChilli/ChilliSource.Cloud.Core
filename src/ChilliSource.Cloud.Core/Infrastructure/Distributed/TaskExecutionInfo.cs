@@ -22,6 +22,11 @@ namespace ChilliSource.Cloud.Core.Distributed
         /// ITaskExecutionInfo.SendAliveSignal() MUST be called periodically to ensure the task is kept alive.
         /// </summary>
         void SendAliveSignal();
+        /// <summary>
+        /// This run: when it started and when the previous run of the same recurrent task started.
+        /// Wrappers must pass this through from the execution info they wrap.
+        /// </summary>
+        TaskRunInfo Run { get; }
     }
 
     /// <summary>
@@ -69,6 +74,16 @@ namespace ChilliSource.Cloud.Core.Distributed
         internal int TaskDefinitionId { get { return _taskDefinition.Id; } }
 
         internal DateTime? LastRunAt { get; set; }
+
+        TaskRunInfo _run;
+        /// <summary>
+        /// This run. Set when the run starts, before the task code is invoked.
+        /// </summary>
+        public TaskRunInfo Run
+        {
+            get { return _run ?? throw new InvalidOperationException("The task run has not started."); }
+            internal set { _run = value; }
+        }
 
         internal void SetTask(IThreadTaskInfo task)
         {
