@@ -1,18 +1,16 @@
 # Build and release pipeline for ChilliSource.Cloud.Core.
 #
 # The Cake script (build/build.cake) decides what to publish from the branch ref:
-#   develop            -> prerelease package (2.0.0-alpha.N) pushed to NUGET_SOURCE
-#   master             -> release package (2.0.0) pushed to NUGET_SOURCE, GitHub release created
-#   refs/tags/<semver> -> package pushed to NUGET_SOURCE, GitHub release assets added and closed
+#   develop -> prerelease package (2.0.0-alpha.N) pushed to NUGET_SOURCE
+#   master  -> release package (2.0.0) pushed to NUGET_SOURCE, then a GitHub release and the
+#              2.0.0 tag created with `gh release create`. Tags are not built: the release's own
+#              tag would only rebuild the package that was just published.
 
 trigger:
   branches:
     include:
       - develop
       - master
-  tags:
-    include:
-      - '*'
 
 pr:
   branches:
@@ -41,5 +39,4 @@ steps:
     # the pipeline (or in a linked variable group); build.cake reports any that are missing.
     NUGET_APIKEY: $(NUGET_APIKEY)
     NUGET_SOURCE: $(NUGET_SOURCE)
-    GITHUB_USERNAME: $(GITHUB_USERNAME)
     GITHUB_TOKEN: $(GITHUB_TOKEN)

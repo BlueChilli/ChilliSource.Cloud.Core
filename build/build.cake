@@ -13,7 +13,6 @@ using System.Text.RegularExpressions;
 // TOOLS
 //////////////////////////////////////////////////////////////////////
 
-#tool "nuget:?package=GitReleaseManager&version=0.20.0"
 #tool "nuget:?package=GitVersion.CommandLine&version=5.8.1"
 using Cake.Common.Build.TeamCity;
 using Cake.Core.IO;
@@ -132,8 +131,8 @@ var buildConfName = EnvironmentVariable("TEAMCITY_BUILDCONF_NAME"); //teamCity.E
 var buildNumber = GetEnvironmentInteger("BUILD_NUMBER");
 
 // Release build. TeamCity named its build configuration after the branch; Azure Pipelines has no
-// equivalent, so fall back to the branch ref. Tag builds count as release builds by definition:
-// PublishRelease requires isReleaseBranch && isTagged.
+// equivalent, so fall back to the branch ref. Tag builds count as release builds, but the pipeline
+// no longer triggers on tags.
 var isReleaseBranch = StringComparer.OrdinalIgnoreCase.Equals("master", buildConfName)
 	|| StringComparer.OrdinalIgnoreCase.Equals("release", buildConfName)
 	|| StringComparer.OrdinalIgnoreCase.Equals("master", branchName)
@@ -156,6 +155,7 @@ string semVersion;
 string informationalVersion ;
 string nugetVersion;
 string buildVersion;
+string commitSha;
 
 Action SetGitVersionData = () => {
 
@@ -166,6 +166,7 @@ Action SetGitVersionData = () => {
 		informationalVersion = gitVersion.InformationalVersion;
 		nugetVersion = gitVersion.NuGetVersion;
 		buildVersion = gitVersion.FullBuildMetaData;
+		commitSha = gitVersion.Sha;
 	}
 	else {
 		majorMinorPatch = "1.0.0";
@@ -173,6 +174,7 @@ Action SetGitVersionData = () => {
 		informationalVersion ="1.0.0";
 		nugetVersion = "1.0.0";
 		buildVersion = "alpha";
+		commitSha = null;
 	}
 };
 
@@ -184,9 +186,6 @@ var tags = config.Value<JArray>("tags").Values<string>().ToList();
 
 // Artifacts
 var artifactDirectory = "./artifacts/";
-// GitReleaseManager runs with ./build as its working directory, so it has to be pointed at
-// the repository root or it never finds GitReleaseManager.yaml ("[WRN] Yaml not found").
-var repositoryRoot = MakeAbsolute(Directory("../")).FullPath;
 var packageWhitelist = config.Value<JArray>("packageWhiteList").Values<string>();
 
 var buildSolution = config.Value<string>("solutionFile");
@@ -289,7 +288,7 @@ Setup((context) =>
 {
     Information("Building version {0} of {1}. (isTagged: {2})", informationalVersion, project, isTagged);
 
-		// Log every flag that gates PublishPackages / CreateRelease / PublishRelease, so a skipped
+		// Log every flag that gates PublishPackages / CreateRelease, so a skipped
 		// release task can be diagnosed from the build log alone.
 		Information(
 			@"Environment:
@@ -434,37 +433,60 @@ Task("PublishPackages")
 	WriteErrorLog("publishing packages failed", "PublishPackages", exception);
 });
 
-Task("CreateRelease")    
-    .IsDependentOn("RunUnitTests")
+// A stable build (master: 2.0.0, not 2.0.0-alpha.N) gets a published GitHub release, which also
+// creates the version tag GitVersion counts the next version from. Without the tag, every later
+// master build would come out as the same version and NuGet would skip it as a duplicate.
+// GitHub writes the notes from the commits since the previous tag, so no milestone or issues are
+// needed. It runs after PublishPackages, so a GitHub problem (e.g. an expired token) can't hold
+// back the package; the build still fails so the missing release is noticed.
+Task("CreateRelease")
+    .IsDependentOn("PublishPackages")
     .WithCriteria(() => !local)
     .WithCriteria(() => !isPullRequest)
     .WithCriteria(() => isRepository)
-    .WithCriteria(() => isReleaseBranch)
-    .WithCriteria(() => !isTagged)
-    .WithCriteria(() => isRunningOnWindows)
+    .WithCriteria(() => isReleaseBranch && !isTagged)
+    .WithCriteria(() => nugetVersion == majorMinorPatch)
     .Does (() =>
 {
 	using(BuildBlock("CreateRelease"))
 	{
-		var username = GetSecret("GITHUB_USERNAME");
-		if (string.IsNullOrEmpty(username))
-		{
-			throw new Exception("The GITHUB_USERNAME environment variable is not defined.");
-		}
-
 		var token = GetSecret("GITHUB_TOKEN");
 		if (string.IsNullOrEmpty(token))
 		{
 			throw new Exception("The GITHUB_TOKEN environment variable is not defined.");
 		}
 
-		GitReleaseManagerCreate(token, githubOwner, githubRepository, new GitReleaseManagerCreateSettings {
-			Milestone         = majorMinorPatch,
-			Name              = majorMinorPatch,
-			Prerelease        = true,
-			TargetCommitish   = "master",
-			TargetDirectory   = repositoryRoot
+		var repository = string.Format("{0}/{1}", githubOwner, githubRepository);
+		var environment = new Dictionary<string, string> { { "GH_TOKEN", token } };
+
+		// A re-run after the release was created leaves it as it is.
+		var exists = StartProcess("gh", new ProcessSettings {
+			Arguments = string.Format("release view {0} --repo {1}", majorMinorPatch, repository),
+			EnvironmentVariables = environment,
+			RedirectStandardOutput = true,
+			RedirectStandardError = true
+		}) == 0;
+
+		if (exists)
+		{
+			Information("GitHub release {0} already exists.", majorMinorPatch);
+			return;
+		}
+
+		var assets = packageWhitelist
+			.Select(package => MakeAbsolute(File(artifactDirectory + string.Concat(package, ".", nugetVersion, ".nupkg"))).FullPath)
+			.Select(path => "\"" + path + "\"");
+
+		var exitCode = StartProcess("gh", new ProcessSettings {
+			Arguments = string.Format("release create {0} {1} --repo {2} --target {3} --title {0} --generate-notes",
+				majorMinorPatch, string.Join(" ", assets), repository, commitSha),
+			EnvironmentVariables = environment
 		});
+
+		if (exitCode != 0)
+		{
+			throw new Exception(string.Format("gh release create {0} failed with exit code {1}.", majorMinorPatch, exitCode));
+		}
 	};
 
 })
@@ -472,54 +494,13 @@ Task("CreateRelease")
 	WriteErrorLog("creating release failed", "CreateRelease", exception);
 });
 
-Task("PublishRelease")
-    .IsDependentOn("RunUnitTests")
-    .WithCriteria(() => !local)
-    .WithCriteria(() => !isPullRequest)
-    .WithCriteria(() => isRepository)
-    .WithCriteria(() => isReleaseBranch)
-    .WithCriteria(() => isTagged)
-    .WithCriteria(() => isRunningOnWindows)
-    .Does (() =>
-{
-	using(BuildBlock("PublishRelease"))
-	{
-		var username = GetSecret("GITHUB_USERNAME");
-		if (string.IsNullOrEmpty(username))
-		{
-			throw new Exception("The GITHUB_USERNAME environment variable is not defined.");
-		}
-
-		var token = GetSecret("GITHUB_TOKEN");
-		if (string.IsNullOrEmpty(token))
-		{
-			throw new Exception("The GITHUB_TOKEN environment variable is not defined.");
-		}
-
-		// only push whitelisted packages.
-		foreach(var package in packageWhitelist)
-		{
-			// only push the package which was created during this build run.
-			var packagePath = artifactDirectory + File(string.Concat(package, ".", nugetVersion, ".nupkg"));
-
-			GitReleaseManagerAddAssets(token, githubOwner, githubRepository, majorMinorPatch, packagePath, new GitReleaseManagerAddAssetsSettings { TargetDirectory = repositoryRoot });
-		}
-
-		GitReleaseManagerClose(token, githubOwner, githubRepository, majorMinorPatch, new GitReleaseManagerCloseMilestoneSettings { TargetDirectory = repositoryRoot });
-	}; 
-})
-.OnError(exception => {
-	WriteErrorLog("updating release assets failed", "PublishRelease", exception);
-});
-
 //////////////////////////////////////////////////////////////////////
 // TASK TARGETS
 //////////////////////////////////////////////////////////////////////
 
 Task("Default")
-    .IsDependentOn("CreateRelease")
     .IsDependentOn("PublishPackages")
-    .IsDependentOn("PublishRelease")
+    .IsDependentOn("CreateRelease")
     .Does (() =>
 {
 
