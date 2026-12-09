@@ -1,9 +1,15 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.Entity;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+
+#if NET_4X
+using System.Data.Entity;
+#else
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+#endif
 
 namespace ChilliSource.Cloud.Core.LinqMapper
 {
@@ -29,7 +35,7 @@ namespace ChilliSource.Cloud.Core.LinqMapper
         }
 
         /// <summary>
-        /// Exexutes the registered mapping on a query, applies any registered after map actions, and runs query.FirstOrDefault() on the result
+        /// Executes the registered mapping on a query, applies any registered after map actions, and runs query.FirstOrDefault() on the result
         /// </summary>
         /// <typeparam name="TSource">The source type</typeparam>
         /// <typeparam name="TDest">The projection type</typeparam>
@@ -41,7 +47,7 @@ namespace ChilliSource.Cloud.Core.LinqMapper
         }
 
         /// <summary>
-        /// Exexutes the registered mapping on a query, applies any registered after map actions, and runs query.FirstOrDefault() on the result
+        /// Executes the registered mapping on a query, applies any registered after map actions, and runs query.FirstOrDefault() on the result
         /// </summary>
         /// <typeparam name="TSource">The source type</typeparam>
         /// <typeparam name="TDest">The projection type</typeparam>
@@ -53,7 +59,7 @@ namespace ChilliSource.Cloud.Core.LinqMapper
         }
 
         /// <summary>
-        /// Exexutes the registered mapping on a query, applies any registered after map actions, and runs query.ToArray() on the result
+        /// Executes the registered mapping on a query, applies any registered after map actions, and runs query.ToArray() on the result
         /// </summary>
         /// <typeparam name="TSource">The source type</typeparam>
         /// <typeparam name="TDest">The projection type</typeparam>
@@ -65,7 +71,7 @@ namespace ChilliSource.Cloud.Core.LinqMapper
         }
 
         /// <summary>
-        /// Exexutes the registered mapping on a query, applies any registered after map actions, and runs query.ToArray() on the result
+        /// Executes the registered mapping on a query, applies any registered after map actions, and runs query.ToArray() on the result
         /// </summary>
         /// <typeparam name="TSource">The source type</typeparam>
         /// <typeparam name="TDest">The projection type</typeparam>
@@ -77,7 +83,7 @@ namespace ChilliSource.Cloud.Core.LinqMapper
         }
 
         /// <summary>
-        /// Exexutes the registered mapping on a query, applies any registered after map actions, and runs query.ToList() on the result
+        /// Executes the registered mapping on a query, applies any registered after map actions, and runs query.ToList() on the result
         /// </summary>
         /// <typeparam name="TSource">The source type</typeparam>
         /// <typeparam name="TDest">The projection type</typeparam>
@@ -89,7 +95,7 @@ namespace ChilliSource.Cloud.Core.LinqMapper
         }
 
         /// <summary>
-        /// Exexutes the registered mapping on a query, applies any registered after map actions, and runs query.ToList() on the result
+        /// Executes the registered mapping on a query, applies any registered after map actions, and runs query.ToList() on the result
         /// </summary>
         /// <typeparam name="TSource">The source type</typeparam>
         /// <typeparam name="TDest">The projection type</typeparam>
@@ -101,7 +107,7 @@ namespace ChilliSource.Cloud.Core.LinqMapper
         }
 
         /// <summary>
-        /// Exexutes the registered mapping on a query, applies any registered after map actions, and runs query.ToPagedList() on the result
+        /// Executes the registered mapping on a query, applies any registered after map actions, and runs query.ToPagedList() on the result
         /// </summary>
         /// <typeparam name="TSource">The source type</typeparam>
         /// <typeparam name="TDest">The projection type</typeparam>
@@ -113,7 +119,7 @@ namespace ChilliSource.Cloud.Core.LinqMapper
         }
 
         /// <summary>
-        /// Exexutes the registered mapping on a query, applies any registered after map actions, and runs query.ToPagedList() on the result
+        /// Executes the registered mapping on a query, applies any registered after map actions, and runs query.ToPagedList() on the result
         /// </summary>
         /// <typeparam name="TSource">The source type</typeparam>
         /// <typeparam name="TDest">The projection type</typeparam>

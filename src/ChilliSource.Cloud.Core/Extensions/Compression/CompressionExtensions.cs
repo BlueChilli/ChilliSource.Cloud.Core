@@ -101,6 +101,37 @@ namespace ChilliSource.Cloud.Core.Compression
             }
             return outputStream.ToArray();
         }
+
+        #if !NET_4X
+        /// <summary>
+        /// Add text to a ZipArchive entry object.
+        /// </summary>
+        /// <param name="entry">The ZipArchiveEntry object.</param>
+        /// <param name="text">The string of text to add.</param>
+        public static void AddText(this ZipArchiveEntry entry, string text)
+        {
+            using (var streamWriter = new StreamWriter(entry.Open()))
+            {
+                streamWriter.Write(text);
+            }
+        }
+
+        /// <summary>
+        /// Add byte[] data to a ZipArchive entry object.
+        /// </summary>
+        /// <param name="entry">The ZipArchiveEntry object.</param>
+        /// <param name="data">The byte[] data to add.</param>
+        public static void AddByteArray(this ZipArchiveEntry entry, byte[] data)
+        {
+            using (var originalFileStream = new MemoryStream(data))
+            {
+                using (var zipEntryStream = entry.Open())
+                {
+                    originalFileStream.CopyTo(zipEntryStream);
+                }
+            }
+        }
+        #endif
     }
 
     /// <summary>

@@ -1,5 +1,5 @@
 assembly-versioning-scheme: None
-next-version: 1.0.0
+next-version: 2.0.0
 branches:
   master:
     mode: ContinuousDelivery
@@ -8,6 +8,7 @@ branches:
     prevent-increment-of-merged-branch-version: true
     track-merge-target: false
   develop:
+    regex: dev(elop)?(ment)?$
     mode: ContinuousDeployment
     tag: alpha
     increment: Patch

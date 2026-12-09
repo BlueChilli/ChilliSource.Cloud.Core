@@ -1,0 +1,42 @@
+# Build and release pipeline for ChilliSource.Cloud.Core.
+#
+# The Cake script (build/build.cake) decides what to publish from the branch ref:
+#   develop -> prerelease package (2.0.0-alpha.N) pushed to NUGET_SOURCE
+#   master  -> release package (2.0.0) pushed to NUGET_SOURCE, then a GitHub release and the
+#              2.0.0 tag created with `gh release create`. Tags are not built: the release's own
+#              tag would only rebuild the package that was just published.
+
+trigger:
+  branches:
+    include:
+      - develop
+      - master
+
+pr:
+  branches:
+    include:
+      - develop
+      - master
+
+pool:
+  vmImage: 'windows-2022'
+
+steps:
+- checkout: self
+  # GitVersion derives the version from the commit and tag history. The agent's default shallow
+  # fetch hides both, so it either fails outright or computes a wrong version.
+  fetchDepth: 0
+  fetchTags: true
+
+- task: PowerShell@2
+  displayName: 'Cake build, test and publish'
+  inputs:
+    filePath: 'build/build.ps1'
+    workingDirectory: 'build'
+  env:
+    # Secret variables are not placed in the process environment automatically, so every secret
+    # the Cake script reads has to be mapped here by hand. Define these as secret variables on
+    # the pipeline (or in a linked variable group); build.cake reports any that are missing.
+    NUGET_APIKEY: $(NUGET_APIKEY)
+    NUGET_SOURCE: $(NUGET_SOURCE)
+    GITHUB_TOKEN: $(GITHUB_TOKEN)

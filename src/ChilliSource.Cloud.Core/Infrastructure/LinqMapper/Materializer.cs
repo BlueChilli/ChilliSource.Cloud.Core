@@ -31,7 +31,8 @@ namespace ChilliSource.Cloud.Core.LinqMapper
         }
 
         /// <summary>
-        /// Defines the visiting order for objects.
+        /// <para>Defines the default visiting order for objects.</para>
+        /// <para>Individual after map actions can override it - see Materializer.RegisterAfterMap().</para>
         /// </summary>
         public static TreeTraversal TreeTraversal { get; set; }
 
@@ -41,13 +42,14 @@ namespace ChilliSource.Cloud.Core.LinqMapper
         /// <typeparam name="T">The target type</typeparam>
         /// <typeparam name="TContext">The context type</typeparam>
         /// <param name="action">An action delagate</param>
-        public static void RegisterAfterMap<T, TContext>(Action<T, TContext> action)
+        /// <param name="treeTraversal">Optional visiting order for this action. When null (default), Materializer.TreeTraversal is used.</param>
+        public static void RegisterAfterMap<T, TContext>(Action<T, TContext> action, TreeTraversal? treeTraversal = null)
         {
             var type = typeof(T);
             if (_actionInfos.ContainsKey(type))
                 throw new ApplicationException($"Type [{type.FullName}] already registered.");
 
-            _actionInfos[type] = new RecursiveActionWrapper<T, TContext>(action);
+            _actionInfos[type] = new RecursiveActionWrapper<T, TContext>(action, treeTraversal);
         }
 
         /// <summary>
@@ -55,13 +57,14 @@ namespace ChilliSource.Cloud.Core.LinqMapper
         /// </summary>
         /// <typeparam name="T">The target type</typeparam>
         /// <param name="action">An action delagate</param>
-        public static void RegisterAfterMap<T>(Action<T> action)
+        /// <param name="treeTraversal">Optional visiting order for this action. When null (default), Materializer.TreeTraversal is used.</param>
+        public static void RegisterAfterMap<T>(Action<T> action, TreeTraversal? treeTraversal = null)
         {
             var type = typeof(T);
             if (_actionInfos.ContainsKey(type))
                 throw new ApplicationException($"Type [{type.FullName}] already registered.");
 
-            _actionInfos[type] = new RecursiveActionWrapper<T>(action);
+            _actionInfos[type] = new RecursiveActionWrapper<T>(action, treeTraversal);
         }
 
         /// <summary>
@@ -84,14 +87,7 @@ namespace ChilliSource.Cloud.Core.LinqMapper
                 //make sure to dispose tracker
                 using (var tracker = new MaterializerTracker())
                 {
-                    if (Materializer.TreeTraversal == TreeTraversal.ChildrenFirst)
-                    {
-                        runtimeInfo.ApplyOn(item, contextContainer, tracker);
-                    }
-                    else
-                    {
-                        runtimeInfo.ApplyOnRootFirst(item, contextContainer, tracker);
-                    }
+                    runtimeInfo.ApplyOn(item, contextContainer, tracker, Materializer.TreeTraversal);
                 }
             }
 
@@ -146,16 +142,25 @@ namespace ChilliSource.Cloud.Core.LinqMapper
 
         internal interface IRecursiveAction
         {
+            /// <summary>
+            /// The visiting order requested by this action, or null when the Materializer default applies.
+            /// </summary>
+            TreeTraversal? TreeTraversal { get; }
+
             void ApplyAction(object target, IObjectContext context);
         }
 
         internal class RecursiveActionWrapper<T> : IRecursiveAction
         {
             Action<T> _action;
-            public RecursiveActionWrapper(Action<T> action)
+            TreeTraversal? _treeTraversal;
+            public RecursiveActionWrapper(Action<T> action, TreeTraversal? treeTraversal)
             {
                 _action = action;
+                _treeTraversal = treeTraversal;
             }
+
+            public TreeTraversal? TreeTraversal { get { return _treeTraversal; } }
 
             public void ApplyAction(object target, IObjectContext context)
             {
@@ -167,11 +172,15 @@ namespace ChilliSource.Cloud.Core.LinqMapper
         {
             Action<T, TContext> _action;
             Type _contextType;
-            public RecursiveActionWrapper(Action<T, TContext> action)
+            TreeTraversal? _treeTraversal;
+            public RecursiveActionWrapper(Action<T, TContext> action, TreeTraversal? treeTraversal)
             {
                 _action = action;
                 _contextType = typeof(TContext);
+                _treeTraversal = treeTraversal;
             }
+
+            public TreeTraversal? TreeTraversal { get { return _treeTraversal; } }
 
             public void ApplyAction(object target, IObjectContext context)
             {
@@ -186,13 +195,24 @@ namespace ChilliSource.Cloud.Core.LinqMapper
         internal class CompositeActionWrapper : IRecursiveAction
         {
             IRecursiveAction[] _actions;
+            TreeTraversal? _treeTraversal;
             public CompositeActionWrapper(IRecursiveAction[] actions)
             {
                 if (actions == null)
                     throw new ArgumentNullException("actions");
 
                 _actions = actions;
+
+                // actions are ordered Interfaces -> Base Types -> Concrete type,
+                // so the most specific registration which specified an order wins.
+                foreach (var action in _actions)
+                {
+                    if (action.TreeTraversal != null)
+                        _treeTraversal = action.TreeTraversal;
+                }
             }
+
+            public TreeTraversal? TreeTraversal { get { return _treeTraversal; } }
 
             public void ApplyAction(object target, IObjectContext context)
             {
@@ -402,7 +422,11 @@ namespace ChilliSource.Cloud.Core.LinqMapper
                 return this;
             }
 
-            public void ApplyOn(object item, IObjectContext context, MaterializerTracker tracker)
+            /// <summary>
+            /// <para>Applies the registered actions on an object tree.</para>
+            /// <para>A per-action visiting order (see Materializer.RegisterAfterMap) only changes the order of the node it was registered on. Descendants keep using defaultTraversal.</para>
+            /// </summary>
+            public void ApplyOn(object item, IObjectContext context, MaterializerTracker tracker, TreeTraversal defaultTraversal)
             {
                 if (item == null)
                     return;
@@ -411,39 +435,9 @@ namespace ChilliSource.Cloud.Core.LinqMapper
                 if (!tracker.BeginTrackObject(item))
                     return;
 
-                if (_runtimeCollectionElementInfo != null && item is IEnumerable)
-                {
-                    foreach (var element in (item as IEnumerable))
-                    {
-                        _runtimeCollectionElementInfo.ApplyOn(element, context, tracker);
-                    }
-                }
+                var traversal = _actionInfo?.TreeTraversal ?? defaultTraversal;
 
-                if (_runtimeMembers.Length > 0)
-                {
-                    foreach (var runtimeMember in _runtimeMembers)
-                    {
-                        var memberValue = runtimeMember.MemberInfo.GetFieldOrPropertyValue(item);
-                        runtimeMember.RuntimeInfo.ApplyOn(memberValue, context, tracker);
-                    }
-                }
-
-                if (_actionInfo != null)
-                {
-                    _actionInfo.ApplyAction(item, context);
-                }
-            }
-
-            public void ApplyOnRootFirst(object item, IObjectContext context, MaterializerTracker tracker)
-            {
-                if (item == null)
-                    return;
-
-                //Returns if object has already been processed in this context.
-                if (!tracker.BeginTrackObject(item))
-                    return;
-
-                if (_actionInfo != null)
+                if (_actionInfo != null && traversal == TreeTraversal.RootFirst)
                 {
                     _actionInfo.ApplyAction(item, context);
                 }
@@ -452,7 +446,7 @@ namespace ChilliSource.Cloud.Core.LinqMapper
                 {
                     foreach (var element in (item as IEnumerable))
                     {
-                        _runtimeCollectionElementInfo.ApplyOnRootFirst(element, context, tracker);
+                        _runtimeCollectionElementInfo.ApplyOn(element, context, tracker, defaultTraversal);
                     }
                 }
 
@@ -461,8 +455,13 @@ namespace ChilliSource.Cloud.Core.LinqMapper
                     foreach (var runtimeMember in _runtimeMembers)
                     {
                         var memberValue = runtimeMember.MemberInfo.GetFieldOrPropertyValue(item);
-                        runtimeMember.RuntimeInfo.ApplyOnRootFirst(memberValue, context, tracker);
+                        runtimeMember.RuntimeInfo.ApplyOn(memberValue, context, tracker, defaultTraversal);
                     }
+                }
+
+                if (_actionInfo != null && traversal == TreeTraversal.ChildrenFirst)
+                {
+                    _actionInfo.ApplyAction(item, context);
                 }
             }
         }
