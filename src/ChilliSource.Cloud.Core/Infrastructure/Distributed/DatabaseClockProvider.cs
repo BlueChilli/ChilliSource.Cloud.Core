@@ -2,7 +2,7 @@
 using Nito.AsyncEx;
 using System;
 using System.Collections.Generic;
-using System.Data.SqlClient;
+using Microsoft.Data.SqlClient;
 using System.Diagnostics;
 using System.Linq;
 using System.Text;
@@ -12,6 +12,13 @@ using ChilliSource.Core.Extensions;
 using Humanizer;
 using System.Data;
 using System.Threading;
+
+#if NET_4X
+using System.Data.Entity;
+#else
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+#endif
 
 namespace ChilliSource.Cloud.Core
 {
@@ -42,40 +49,46 @@ namespace ChilliSource.Cloud.Core
 
             using (var repository = repositoryFactory())
             {
+#if NET_4X
                 _connectionString = repository.Database.Connection.ConnectionString;
+#else
+                _connectionString = repository.DbContext.Database.GetDbConnection().ConnectionString;
+#endif
             }
 
-            //Waits first execution
-            TaskHelper.WaitSafeSync(() => this.StartRefreshTask(0, REFRESH_INTERVAL));
+            TaskHelper.WaitSafeSync(async () =>
+            {
+                _clock = await GetUpdatedClockAsync();
+            });
+
+            _ = StartRefreshTask(REFRESH_INTERVAL, REFRESH_INTERVAL);
 
             this.GetClock();
         }
 
-        private Task StartRefreshTask(int delay, int interval)
+        private async Task StartRefreshTask(int delay, int interval)
         {
             if (_ctSource.IsCancellationRequested)
-                return Task.CompletedTask;
+                return;
 
-            return Task.Run(async () =>
+            if (delay > 0)
+            {
+                try { await Task.Delay(delay, _ctSource.Token); } catch (TaskCanceledException) { return; }
+            }
+
+            while (!_ctSource.IsCancellationRequested)
             {
                 try
                 {
-                    try { await Task.Delay(delay, _ctSource.Token); } catch (TaskCanceledException) { }
-
-                    if (_ctSource.IsCancellationRequested)
-                        return;
-
                     _clock = await GetUpdatedClockAsync();
                 }
                 catch (Exception ex)
                 {
                     ex.LogException();
                 }
-            })
-            .ContinueWith(t =>
-            {
-                StartRefreshTask(interval, interval);
-            });
+
+                try { await Task.Delay(interval, _ctSource.Token); } catch (TaskCanceledException) { return; }
+            }
         }
 
         public IClock GetClock()

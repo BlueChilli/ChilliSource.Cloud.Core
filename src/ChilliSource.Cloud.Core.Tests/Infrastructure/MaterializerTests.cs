@@ -197,6 +197,149 @@ namespace ChilliSource.Cloud.Core.Tests
             LinqMapper.Materializer.ApplyAfterMap(nodeA, null);
         }
 
+        [Fact]
+        public void TestCollectionAfterMapUsesDefaultTraversal()
+        {
+            var order = new List<string>();
+
+            LinqMapper.Materializer.RegisterAfterMap<IEnumerable<ChildProjection>>((children) =>
+            {
+                order.Add("collection");
+            });
+
+            LinqMapper.Materializer.RegisterAfterMap<ChildProjection>((child) =>
+            {
+                order.Add("child:" + child.Name);
+            });
+
+            var parent = CreateParentProjection();
+
+            LinqMapper.Materializer.ApplyAfterMap(parent, null);
+
+            //ChildrenFirst (the default): items are visited one at a time before the collection action.
+            Assert.Equal(new string[] { "child:a", "child:b", "collection" }, order.ToArray());
+        }
+
+        [Fact]
+        public void TestCollectionAfterMapRootFirstOverride()
+        {
+            var order = new List<string>();
+
+            LinqMapper.Materializer.RegisterAfterMap<IEnumerable<ChildProjection>>((children) =>
+            {
+                order.Add("collection");
+                foreach (var child in children)
+                {
+                    child.Name = child.Name + "_batch";
+                }
+            }, LinqMapper.TreeTraversal.RootFirst);
+
+            LinqMapper.Materializer.RegisterAfterMap<ChildProjection>((child) =>
+            {
+                order.Add("child:" + child.Name);
+            });
+
+            var parent = CreateParentProjection();
+
+            LinqMapper.Materializer.ApplyAfterMap(parent, null);
+
+            //The collection action runs first, so the item action sees the batched values.
+            Assert.Equal(new string[] { "collection", "child:a_batch", "child:b_batch" }, order.ToArray());
+
+            //The global default is left alone.
+            Assert.Equal(LinqMapper.TreeTraversal.ChildrenFirst, LinqMapper.Materializer.TreeTraversal);
+        }
+
+        [Fact]
+        public void TestAfterMapTraversalOverrideDoesNotPropagate()
+        {
+            var order = new List<string>();
+
+            LinqMapper.Materializer.RegisterAfterMap<IEnumerable<ChildProjection>>((children) =>
+            {
+                order.Add("collection");
+            }, LinqMapper.TreeTraversal.RootFirst);
+
+            LinqMapper.Materializer.RegisterAfterMap<ChildProjection>((child) =>
+            {
+                order.Add("child:" + child.Name);
+            });
+
+            LinqMapper.Materializer.RegisterAfterMap<GrandChildProjection>((detail) =>
+            {
+                order.Add("detail:" + detail.Name);
+            });
+
+            var parent = CreateParentProjection();
+
+            LinqMapper.Materializer.ApplyAfterMap(parent, null);
+
+            //Only the collection node is RootFirst. Its descendants keep using the default (ChildrenFirst),
+            //i.e. each detail is still visited before its own child.
+            Assert.Equal(new string[] { "collection", "detail:a.detail", "child:a", "detail:b.detail", "child:b" }, order.ToArray());
+        }
+
+        [Fact]
+        public void TestAfterMapTraversalOverrideWithContext()
+        {
+            var order = new List<string>();
+
+            LinqMapper.Materializer.RegisterAfterMap<IEnumerable<ChildProjection>, ContextA>((children, ctx) =>
+            {
+                order.Add("collection" + ctx.MaterializeValue);
+            }, LinqMapper.TreeTraversal.RootFirst);
+
+            LinqMapper.Materializer.RegisterAfterMap<ChildProjection>((child) =>
+            {
+                order.Add("child:" + child.Name);
+            });
+
+            var parent = CreateParentProjection();
+
+            var context = LinqMapper.LinqMapper.CreateContext();
+            context.SetContext<ContextA>(new ContextA() { MaterializeValue = "A" });
+
+            LinqMapper.Materializer.ApplyAfterMap(parent, context);
+
+            Assert.Equal(new string[] { "collectionA", "child:a", "child:b" }, order.ToArray());
+        }
+
+        [Fact]
+        public void TestGlobalRootFirstTraversal()
+        {
+            var order = new List<string>();
+
+            LinqMapper.Materializer.TreeTraversal = LinqMapper.TreeTraversal.RootFirst;
+
+            LinqMapper.Materializer.RegisterAfterMap<ChildProjection>((child) =>
+            {
+                order.Add("child:" + child.Name);
+            });
+
+            LinqMapper.Materializer.RegisterAfterMap<GrandChildProjection>((detail) =>
+            {
+                order.Add("detail:" + detail.Name);
+            });
+
+            var parent = CreateParentProjection();
+
+            LinqMapper.Materializer.ApplyAfterMap(parent, null);
+
+            Assert.Equal(new string[] { "child:a", "detail:a.detail", "child:b", "detail:b.detail" }, order.ToArray());
+        }
+
+        private static ParentProjection CreateParentProjection()
+        {
+            return new ParentProjection()
+            {
+                Children = new List<ChildProjection>()
+                {
+                    new ChildProjection() { Name = "a", Detail = new GrandChildProjection() { Name = "a.detail" } },
+                    new ChildProjection() { Name = "b", Detail = new GrandChildProjection() { Name = "b.detail" } }
+                }
+            };
+        }
+
         private Expression<Func<ClassA, ProjectionClassA>> runtimeMapA(ContextA ctx)
         {
             return (ClassA a) => new ProjectionClassA() { Name = a.Name + ctx.LinqMapperValue };
@@ -258,6 +401,22 @@ namespace ChilliSource.Cloud.Core.Tests
         {
             public string Text { get; set; }
             public RecursiveNodeA[] ChildrenA { get; set; }
+        }
+
+        public class ParentProjection
+        {
+            public List<ChildProjection> Children { get; set; }
+        }
+
+        public class ChildProjection
+        {
+            public string Name { get; set; }
+            public GrandChildProjection Detail { get; set; }
+        }
+
+        public class GrandChildProjection
+        {
+            public string Name { get; set; }
         }
     }
 }

@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 namespace ChilliSource.Cloud.Core.Distributed
 {
     /// <summary>
-    /// Tracks information about the task health.
+    /// Tracks information about the task's health.
     /// </summary>
     public interface ITaskExecutionInfo
     {
@@ -22,9 +22,25 @@ namespace ChilliSource.Cloud.Core.Distributed
         /// ITaskExecutionInfo.SendAliveSignal() MUST be called periodically to ensure the task is kept alive.
         /// </summary>
         void SendAliveSignal();
+        /// <summary>
+        /// This run: when it started and when the previous run of the same recurrent task started.
+        /// Wrappers must pass this through from the execution info they wrap.
+        /// </summary>
+        TaskRunInfo Run { get; }
     }
 
-    internal class TaskExecutionInfo : ITaskExecutionInfo, IDisposable
+    /// <summary>
+    /// Tracks information about the task's health.
+    /// </summary>
+    public interface ITaskExecutionInfoAsync : ITaskExecutionInfo
+    {
+        /// <summary>
+        /// Propagates notification that operations should be canceled.
+        /// </summary>
+        CancellationToken CancellationToken { get; }
+    }
+
+    internal class TaskExecutionInfo : ITaskExecutionInfoAsync, IDisposable
     {
         IThreadTaskInfo _task;
         Thread _taskThread;
@@ -59,6 +75,16 @@ namespace ChilliSource.Cloud.Core.Distributed
 
         internal DateTime? LastRunAt { get; set; }
 
+        TaskRunInfo _run;
+        /// <summary>
+        /// This run. Set when the run starts, before the task code is invoked.
+        /// </summary>
+        public TaskRunInfo Run
+        {
+            get { return _run ?? throw new InvalidOperationException("The task run has not started."); }
+            internal set { _run = value; }
+        }
+
         internal void SetTask(IThreadTaskInfo task)
         {
             _task = task;
@@ -68,6 +94,8 @@ namespace ChilliSource.Cloud.Core.Distributed
         internal CancellationTokenSource CancellationTokenSource { get { return _cancelTokenSource; } }
 
         public bool IsCancellationRequested { get { return _cancelTokenSource.IsCancellationRequested; } }
+
+        public CancellationToken CancellationToken { get { return _cancelTokenSource.Token; } }
 
         public void SendAliveSignal()
         {
@@ -136,7 +164,10 @@ namespace ChilliSource.Cloud.Core.Distributed
 
         internal void SetTaskThread(Thread thread)
         {
-            _taskThread = thread;
+            lock (_localLock)
+            {
+                _taskThread = thread;
+            }
         }
 
         internal bool IsTaskRunningOrWaiting()
@@ -144,7 +175,7 @@ namespace ChilliSource.Cloud.Core.Distributed
             if (_task == null)
                 return false;
 
-            return !_task.IsCompleted && !_task.IsFaulted;
+            return !_task.IsCompleted() && !_task.IsFaulted();
         }
 
         bool aborted = false;
@@ -153,20 +184,30 @@ namespace ChilliSource.Cloud.Core.Distributed
             if (!IsTaskRunningOrWaiting() || aborted)
                 return;
 
-            //Has the task thread started yet?
+#if NET_4X
             if (_taskThread != null)
             {
-                try
+                lock (_localLock)
                 {
-                    aborted = true;
-                    _taskThread.Abort();
-                }
-                catch (Exception ex)
-                {
-                    ex.LogException();
+                    //Double-check on purpose
+                    if (_taskThread != null)
+                    {
+                        try
+                        {
+                            ErrorLogHelper.LogMessage($"Task force cancelled - {TaskDefinition.Identifier}", Serilog.Events.LogEventLevel.Error);
+                            aborted = true;
+                            _taskThread.Abort();
+                        }
+                        catch (Exception ex)
+                        {
+                            ex.LogException();
+                        }
+                    }
                 }
             }
-            else
+#endif
+
+            if (!aborted)
             {
                 this.SignalCancelTask();
             }

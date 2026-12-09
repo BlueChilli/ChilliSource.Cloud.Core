@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net461;net462;net472</TargetFrameworks>
+    <TargetFrameworks>net10.0;net472</TargetFrameworks>
     <DebugType>pdbonly</DebugType>
     <AssemblyName>ChilliSource.Cloud.Core</AssemblyName>
     <RootNamespace>ChilliSource.Cloud.Core</RootNamespace>
@@ -9,59 +9,64 @@
     <Company>BlueChilli Technology Pty Ltd</Company>
     <SourceLinkUrl>https://github.com/BlueChilli/ChilliSource.Cloud.Core/</SourceLinkUrl>
     <RepositoryUrl>https://github.com/BlueChilli/ChilliSource.Cloud.Core</RepositoryUrl>
-    <PackageLicenseUrl>https://github.com/BlueChilli/ChilliSource.Cloud.Core/blob/master/LICENSE</PackageLicenseUrl>    
+    <PackageLicenseUrl>https://github.com/BlueChilli/ChilliSource.Cloud.Core/blob/master/LICENSE</PackageLicenseUrl>
     <Authors>BlueChilli Technology</Authors>
+    <DocumentationFile>bin\$(Configuration)\$(TargetFramework)\$(AssemblyName).xml</DocumentationFile>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Release|net461|AnyCPU'">
-    <DocumentationFile>bin\Release\net461\ChilliSource.Cloud.Core.xml</DocumentationFile>
-    <DefineConstants>TRACE</DefineConstants>
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'">
+    <DefineConstants>TRACE;DEBUG;</DefineConstants>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Release|net462|AnyCPU'">
-    <DocumentationFile>bin\Release\net462\ChilliSource.Cloud.Core.xml</DocumentationFile>
+  <PropertyGroup Condition="'$(TargetFramework)'=='net472'">
+    <DefineConstants>$(DefineConstants);NET_4X</DefineConstants>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Release|net472|AnyCPU'">
-    <DocumentationFile>bin\Release\net472\ChilliSource.Cloud.Core.xml</DocumentationFile>
-  </PropertyGroup>
-
-  <PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|net461|AnyCPU'">
-    <DefineConstants>TRACE;DEBUG;NET472</DefineConstants>
-  </PropertyGroup>
+	<PropertyGroup Condition="'$(TargetFramework)'=='net10.0'">
+		<DefineConstants>$(DefineConstants);NET_10X</DefineConstants>
+	</PropertyGroup>
 
   <ItemGroup>
-    <Compile Remove="Extensions\IntExtensions.cs" />
+    <PackageReference Condition="'$(TargetFramework)'=='net472'" Include="EnterpriseLibrary.TransientFaultHandling" Version="6.0.1304" />
+    <PackageReference Condition="'$(TargetFramework)'=='net472'" Include="EnterpriseLibrary.TransientFaultHandling.Data" Version="6.0.1304.1" />
+    <PackageReference Condition="'$(TargetFramework)'=='net472'" Include="EntityFramework" Version="6.5.1" />
+    <PackageReference Condition="'$(TargetFramework)'=='net472'" Include="LinqKit" Version="1.1.17" />
+    <PackageReference Condition="'$(TargetFramework)'=='net472'" Include="Microsoft.EntityFrameworkCore.SqlServer.NetTopologySuite" Version="3.1.32" />
+    <PackageReference Condition="'$(TargetFramework)'=='net472'" Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.11" />
+    <PackageReference Condition="'$(TargetFramework)'=='net472'" Include="Microsoft.SqlServer.Types" Version="160.1000.6" />
+	<PackageReference Condition="'$(TargetFramework)'=='net472'" Include="ChilliSource.Core.Extensions" Version="2.0.3" />
+	  
+	<PackageReference Include="Microsoft.Data.SqlClient" Version="7.0.2" />
+	<PackageReference Include="CsvHelper" Version="33.0.1" />
+    <PackageReference Include="Humanizer.Core" Version="2.14.1" />
+    <PackageReference Include="libphonenumber-csharp" Version="8.13.50" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="Nito.AsyncEx" Version="5.1.2" />
+    <PackageReference Include="NodaTime" Version="3.2.0" />
+    <PackageReference Include="RestSharp" Version="112.1.0" />
+    <PackageReference Include="Serilog" Version="4.1.0" />
+    <PackageReference Include="System.Threading.Tasks.Dataflow" Version="10.0.7" />
+
+	<PackageReference Condition="'$(TargetFramework)'=='net10.0'" Include="System.Configuration.ConfigurationManager" Version="10.0.11" />
+    <PackageReference Condition="'$(TargetFramework)'=='net10.0'" Include="EnterpriseLibrary.TransientFaultHandling.Data.NetCore" Version="6.0.1312" />
+    <PackageReference Condition="'$(TargetFramework)'=='net10.0'" Include="EnterpriseLibrary.TransientFaultHandling.NetCore" Version="6.0.1312" />
+    <PackageReference Condition="'$(TargetFramework)'=='net10.0'" Include="LinqKit.Core" Version="1.1.26" />
+	<PackageReference Condition="'$(TargetFramework)'=='net10.0'" Include="ChilliSource.Core.Extensions" Version="2.0.4" />
+	<PackageReference Condition="'$(TargetFramework)'=='net10.0'" Include="Microsoft.EntityFrameworkCore.SqlServer.NetTopologySuite" Version="10.0.11" />
+    <PackageReference Condition="'$(TargetFramework)'=='net10.0'" Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.11" />
+    <PackageReference Condition="'$(TargetFramework)'=='net10.0'" Include="Microsoft.EntityFrameworkCore" Version="10.0.11" />
+    <PackageReference Condition="'$(TargetFramework)'=='net10.0'" Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.11" />
+	<PackageReference Condition="'$(TargetFramework)'=='net10.0'" Include="AutoMapper" Version="12.0.1" />
+	<PackageReference Condition="'$(TargetFramework)'=='net10.0'" Include="DataTables.AspNet.AspNetCore2" Version="3.0.2" />
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="AutoMapper" Version="8.0.0" />
-    <PackageReference Include="ChilliSource.Core.Extensions" Version="2.0.2" />
-    <PackageReference Include="CsvHelper" Version="12.1.2" />
-    <PackageReference Include="EnterpriseLibrary.TransientFaultHandling" Version="6.0.1304" />
-    <PackageReference Include="EnterpriseLibrary.TransientFaultHandling.Data" Version="6.0.1304.1" />
-    <PackageReference Include="EntityFramework" Version="6.2.0" />
-    <PackageReference Include="Humanizer.Core" Version="2.1.0" />
-    <PackageReference Include="libphonenumber-csharp" Version="8.3.1.1" />
-    <PackageReference Include="LinqKit" Version="1.1.9" />
-    <PackageReference Include="Microsoft.SqlServer.Types" Version="14.0.1016.290" />
-    <PackageReference Include="Newtonsoft.Json" Version="12.0.1" />
-    <PackageReference Include="Nito.AsyncEx" Version="4.0.1" />
-    <PackageReference Include="NodaTime" Version="2.0.0" />
-    <PackageReference Include="Serilog" Version="2.8.0" />
-    <PackageReference Include="System.Threading.Tasks.Dataflow" Version="4.9.0" />
+    <Reference Condition="'$(TargetFramework)'=='net472'" Include="Microsoft.CSharp" />
+    <Reference Condition="'$(TargetFramework)'=='net472'" Include="System.Configuration" />
+    <Reference Condition="'$(TargetFramework)'=='net472'" Include="System.Transactions" />
   </ItemGroup>
 
   <ItemGroup>
-    <Reference Include="Microsoft.CSharp" />
-    <Reference Include="System.Configuration" />
-    <Reference Include="System.Transactions" />
+    <Compile Update="Infrastructure\WebClientHelper.cs" />
   </ItemGroup>
-
-  <ItemGroup>
-    <Compile Update="Infrastructure\WebClientHelper.cs">
-      <SubType>Component</SubType>
-    </Compile>
-  </ItemGroup>
-
 </Project>

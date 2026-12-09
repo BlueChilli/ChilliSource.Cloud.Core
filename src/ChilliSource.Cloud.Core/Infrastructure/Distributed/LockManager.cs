@@ -2,7 +2,7 @@
 using Nito.AsyncEx;
 using System;
 using System.Collections.Generic;
-using System.Data.SqlClient;
+using Microsoft.Data.SqlClient;
 using System.Diagnostics;
 using System.Linq;
 using System.Text;
@@ -12,6 +12,11 @@ using ChilliSource.Core.Extensions;
 using Humanizer;
 using System.Data;
 using System.Threading;
+
+#if NET_4X
+#else
+using Microsoft.EntityFrameworkCore;
+#endif
 
 namespace ChilliSource.Cloud.Core.Distributed
 {
@@ -195,7 +200,16 @@ namespace ChilliSource.Cloud.Core.Distributed
 
             using (var repository = repositoryFactory())
             {
+#if NET_4X
                 _connectionString = repository.Database.Connection.ConnectionString;
+#else
+                if (!DistributedLockSetup.CheckModel(repository.DbContext.Model))
+                {
+                    throw new ApplicationException("Error initialising LockManager: The entity model for DistributedLock must be setup using DistributedLockSetup.OnModelCreating() method.");
+                }
+
+                _connectionString = repository.DbContext.Database.GetDbConnection().ConnectionString;
+#endif                
             }
         }
 
@@ -452,18 +466,23 @@ namespace ChilliSource.Cloud.Core.Distributed
             if (lockInfo == null)
                 throw new ArgumentNullException("LockInfo is null");
 
-            //Allows only one task to run TryRenewLock on this lockInfo object
-            using (await lockInfo.Mutex.LockAsync())
-            {
-                renewTimeout = renewTimeout ?? lockInfo.AsImmutable().Timeout;
-                verifyTimeoutLimits(renewTimeout.Value);
+            var state = lockInfo.AsImmutable();
+            renewTimeout = renewTimeout ?? state.Timeout;
 
-                using (var tr = new TransactionScope(TransactionScopeOption.Suppress, TransactionScopeAsyncFlowOption.Enabled))
-                using (var conn = CreateConnection())
-                {
-                    if (await renewLockAsync(conn, renewTimeout.Value, lockInfo))
+            if (state.HasLock())
+            {
+                //Allows only one task to run TryRenewLock on this lockInfo object
+                using (await lockInfo.Mutex.LockAsync())
+                {                    
+                    verifyTimeoutLimits(renewTimeout.Value);
+
+                    using (var tr = new TransactionScope(TransactionScopeOption.Suppress, TransactionScopeAsyncFlowOption.Enabled))
+                    using (var conn = CreateConnection())
                     {
-                        return true;
+                        if (await renewLockAsync(conn, renewTimeout.Value, lockInfo))
+                        {
+                            return true;
+                        }
                     }
                 }
             }
@@ -666,7 +685,7 @@ namespace ChilliSource.Cloud.Core.Distributed
                             }
                             else
                             {
-                                throw new OperationCanceledException();                                
+                                throw new OperationCanceledException();
                             }
                         }
                         finally

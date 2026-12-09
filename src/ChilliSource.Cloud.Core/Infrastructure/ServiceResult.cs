@@ -63,6 +63,18 @@ namespace ChilliSource.Cloud.Core
         /// <summary>
         /// Creates an error response
         /// </summary>
+        /// <param name="key">Error key</param>
+        /// <param name="error">Error message</param>
+        /// <param name="statusCode">http status as optional</param>
+        /// <returns>An error response</returns>
+        public static ServiceResult<T> AsError(string key, string error, HttpStatusCode statusCode = HttpStatusCode.BadRequest)
+        {
+            return new ServiceResult<T>() { Success = false, Result = default(T), Key = key, Error = error, StatusCode = statusCode };
+        }
+
+        /// <summary>
+        /// Creates an error response
+        /// </summary>
         /// <param name="result">(Optional) result object</param>
         /// <param name="error">Error message</param>
         /// <param name="statusCode">http status as optional</param>
@@ -81,7 +93,7 @@ namespace ChilliSource.Cloud.Core
         /// <returns>The ServiceResult copy</returns>
         public static ServiceResult<T> CopyFrom<Y>(ServiceResult<Y> other)
         {
-            var copy = new ServiceResult<T>() { Success = other.Success, Error = other.Error, StatusCode = other.StatusCode };
+            var copy = new ServiceResult<T>() { Success = other.Success, Error = other.Error, StatusCode = other.StatusCode, Key = other.Key };
             if (other.Result is T)
                 copy.Result = (T)(object)other.Result;
 
@@ -141,14 +153,14 @@ namespace ChilliSource.Cloud.Core
         public static ServiceResult CopyFrom<T>(ServiceResult<T> other)
         {
             //Ignores result.
-            return new ServiceResult() { Success = other.Success, Error = other.Error, StatusCode = other.StatusCode };
+            return new ServiceResult() { Success = other.Success, Error = other.Error, StatusCode = other.StatusCode, Key = other.Key };
         }
 
         /// <summary>
         /// Creates a successful response
         /// </summary>
         /// <returns>A successful response</returns>
-        public new static ServiceResult AsSuccess()
+        public static ServiceResult AsSuccess()
         {
             return new ServiceResult() { Success = true };
         }
