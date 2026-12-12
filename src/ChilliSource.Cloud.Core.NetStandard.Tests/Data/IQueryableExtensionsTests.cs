@@ -5,6 +5,7 @@ using Xunit;
 
 namespace ChilliSource.Cloud.Core.Tests.Data;
 
+[Trait("Category", "Database")]
 public class IQueryableExtensionsTests
 {
     private readonly StringBuilder Console = new StringBuilder();

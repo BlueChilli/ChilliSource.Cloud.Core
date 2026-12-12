@@ -94,6 +94,7 @@ namespace ChilliSource.Cloud.Core.Tests.Data
         }
     }
 
+    [Trait("Category", "Database")]
     [Collection(DistributedTestsCollection.Name)]
     public class TaskRunInfoDistributedTests
     {

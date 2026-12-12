@@ -371,9 +371,12 @@ Task("RunUnitTests")
 	Information("Running Unit Tests for {0}", buildSolution);
 	using(BuildBlock("RunUnitTests")) 
 	{
+		// Tests tagged Database need a SQL Server instance, which the build agent doesn't have.
+		// They still run locally.
 		var settings = new DotNetCoreTestSettings
 		{
-			Configuration = configuration
+			Configuration = configuration,
+			Filter = "Category!=Database"
 		};
 
 		DotNetCoreTest(settings, testProject,  new XUnit2Settings {
