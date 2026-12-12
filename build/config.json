@@ -9,6 +9,6 @@
 	"authors" : ["Blue Chilli Technology Pty Ltd"],
 	"copyright" : "Copyright Blue Chilli Technology Pty Ltd 2017",
 	"iconUrl": "https://avatars0.githubusercontent.com/u/5924219?v=3&s=200",
-	"testProjectPath": "../src/ChilliSource.Cloud.Core.Tests/ChilliSource.Cloud.Core.Tests.csproj",
+	"testProjectPath": "../src/ChilliSource.Cloud.Core.NetStandard.Tests/ChilliSource.Cloud.Core.NetStandard.Tests.csproj",
 	"nuspecRootPath" : "../"
 }

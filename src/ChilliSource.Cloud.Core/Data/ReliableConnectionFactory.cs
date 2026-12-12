@@ -1,5 +1,4 @@
 ﻿using ChilliSource.Cloud.Core.Adapters;
-using Microsoft.Practices.EnterpriseLibrary.TransientFaultHandling;
 using System;
 using System.Collections.Generic;
 using System.Configuration;
@@ -20,14 +19,14 @@ namespace ChilliSource.Cloud.Core
         private RetryStrategyFactory() { }
 
         /// <summary>
-        /// Initializes a new instance of the FixedInterval class with the specified number of retry attempts, time interval, retry strategy, and fast start option.
+        /// Creates a fixed interval retry strategy with the specified number of retry attempts, time interval and fast start option.
         /// </summary>        
         /// <param name="retryCount">The number of retry attempts.</param>
         /// <param name="retryInterval">The time interval between retries.</param>
         /// <param name="firstFastRetry">true to immediately retry in the first attempt; otherwise, false. The subsequent retries will remain subject to the configured retry interval.</param>
         public RetryStrategy CreateFixed(int retryCount, TimeSpan retryInterval, bool firstFastRetry = true)
         {
-            return new FixedInterval("fixed_" + Guid.NewGuid(), retryCount, retryInterval, firstFastRetry);
+            return new RetryStrategy(retryCount, retryInterval, firstFastRetry);
         }
 
         /// <summary>
@@ -50,8 +49,8 @@ namespace ChilliSource.Cloud.Core
 
         private ReliableConnectionFactory(RetryStrategy connectionRetryStrategy, RetryStrategy commandRetryStrategy)
         {
-            _connectionRetryPolicy = new RetryPolicy<SqlDatabaseTransientErrorDetectionStrategy>(connectionRetryStrategy);
-            _commandRetryPolicy = new RetryPolicy<SqlDatabaseTransientErrorDetectionStrategy>(commandRetryStrategy);
+            _connectionRetryPolicy = new RetryPolicy(SqlServerTransientErrorDetectionStrategy.Instance, connectionRetryStrategy);
+            _commandRetryPolicy = new RetryPolicy(SqlServerTransientErrorDetectionStrategy.Instance, commandRetryStrategy);
         }
 
         /// <summary>
@@ -73,11 +72,7 @@ namespace ChilliSource.Cloud.Core
         public IDbConnectionAsync CreateConnectionAsync(string connectionString)
         {
             var providerName = getProviderName(connectionString);
-#if NET_4X
-            var factory = DbProviderFactories.GetFactory(providerName);
-#else
             var factory = CoreDbProviderFactories.GetFactory(providerName);
-#endif
 
             var conn = factory.CreateConnection();
             conn.ConnectionString = connectionString;

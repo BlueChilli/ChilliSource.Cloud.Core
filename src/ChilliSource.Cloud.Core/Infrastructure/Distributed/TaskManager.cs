@@ -9,10 +9,7 @@ using System.Threading.Tasks;
 using System.Transactions;
 using System.Threading;
 
-#if NET_4X
-#else
 using Microsoft.EntityFrameworkCore;
-#endif
 
 namespace ChilliSource.Cloud.Core.Distributed
 {
@@ -216,16 +213,12 @@ namespace ChilliSource.Cloud.Core.Distributed
             using (var repository = repositoryFactory())
             {
 
-#if NET_4X
-                _connectionString = repository.Database.Connection.ConnectionString;
-#else
                 if (!TaskDefinitionSetup.CheckModel(repository.DbContext.Model))
                 {
                     throw new ApplicationException("Error initialising LockManager: The entity model for SingleTaskDefinition must be setup using TaskDefinitionSetup.OnModelCreating() method.");
                 }
 
                 _connectionString = repository.DbContext.Database.GetDbConnection().ConnectionString;
-#endif                  
             }
         }
 

@@ -65,6 +65,24 @@ namespace ChilliSource.Cloud.Core
         {
             return value.ToTimezone("UTC", fromTimezone);
         }
+
+        /// <summary>
+        /// Converts a date to a <see cref="DateTimeOffset"/> carrying the UTC offset of <paramref name="timezone"/> at that moment.
+        /// </summary>
+        /// <param name="value">The date: a UTC time (a <see cref="DateTimeKind.Unspecified"/> value is taken as UTC, a <see cref="DateTimeKind.Local"/> one is converted), or a local time in <paramref name="timezone"/> when <paramref name="alreadyInTimeZone"/> is true.</param>
+        /// <param name="timezone">IANA time zone id, e.g. "Australia/Sydney".</param>
+        /// <param name="alreadyInTimeZone">True when <paramref name="value"/> is already a local time in <paramref name="timezone"/>.
+        /// A local time skipped by a daylight saving change moves forward by the gap; an ambiguous one takes the earlier offset.</param>
+        public static DateTimeOffset ToDateTimeOffset(this DateTime value, string timezone, bool alreadyInTimeZone = false)
+        {
+            if (timezone == null) throw new ArgumentNullException(nameof(timezone));
+
+            var zone = DateTimeZoneProviders.Tzdb[timezone];
+            var zoned = alreadyInTimeZone
+                ? LocalDateTime.FromDateTime(value).InZoneLeniently(zone)
+                : Instant.FromDateTimeUtc(value.Kind == DateTimeKind.Local ? value.ToUniversalTime() : DateTime.SpecifyKind(value, DateTimeKind.Utc)).InZone(zone);
+            return zoned.ToDateTimeOffset();
+        }
         #endregion
 
         #region Custom date formatting

@@ -8,12 +8,7 @@ using System.Threading.Tasks;
 using System.Transactions;
 using ChilliSource.Core.Extensions;
 
-#if NET_4X
-using System.Data.Entity;
-using System.Data.Entity.Migrations;
-#else
 using Microsoft.EntityFrameworkCore;
-#endif
 
 namespace ChilliSource.Cloud.Core
 {

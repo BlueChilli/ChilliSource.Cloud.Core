@@ -6,14 +6,11 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-#if !NET_4X
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
-#endif
 
 namespace ChilliSource.Cloud.Core.Distributed
 {
-#if !NET_4X
     public class TaskDefinitionSetup
     {
         public static void OnModelCreating(ModelBuilder modelBuilder)
@@ -42,7 +39,6 @@ namespace ChilliSource.Cloud.Core.Distributed
             return property.GetContainingIndexes().Where(i => i.Properties.Count() == 1).Any();
         }
     }
-#endif
 
     /// <summary>
     /// Represents a single task schedule across multiple machines or processes
@@ -66,11 +62,7 @@ namespace ChilliSource.Cloud.Core.Distributed
         /// <summary>
         /// Defines the type of the task. There can be multiple scheduled tasks of the same type.
         /// </summary>
-#if NET_4X
-        [Index]
-#else
         //Index is ensured via TaskDefinitionSetup class
-#endif
         public Guid Identifier { get; set; }
 
         /// <summary>
@@ -81,11 +73,7 @@ namespace ChilliSource.Cloud.Core.Distributed
         /// <summary>
         /// The task status
         /// </summary>
-#if NET_4X
-        [Index("IX_CreateSingleTask", Order = 0)]
-#else
         //Index is ensured via TaskDefinitionSetup class
-#endif
         public SingleTaskStatus Status { get; private set; }
 
         /// <summary>
@@ -97,11 +85,7 @@ namespace ChilliSource.Cloud.Core.Distributed
         /// <summary>
         /// Time scheduled to run the task.
         /// </summary>        
-#if NET_4X
-        [Index]
-#else
         //Index is ensured via TaskDefinitionSetup class
-#endif
         [Column(TypeName = "datetime2")]
         public DateTime ScheduledAt { get; set; }
 
@@ -114,11 +98,7 @@ namespace ChilliSource.Cloud.Core.Distributed
         /// <summary>
         /// Contains the upper time limit of the latest task lock
         /// </summary>
-#if NET_4X
-        [Index("IX_CreateSingleTask", Order = 1)]
-#else
         //Index is ensured via TaskDefinitionSetup class
-#endif
         [Column(TypeName = "datetime2")]
         public DateTime? LockedUntil { get; set; }
 
@@ -171,11 +151,7 @@ namespace ChilliSource.Cloud.Core.Distributed
         /// Defines the type of the task. There can be only one recurrent task per task type.<br/>
         /// Multiple single tasks instances will be generated for this recurrent task.
         /// </summary>
-#if NET_4X
-        [Index]
-#else
         //Index is ensured via TaskDefinitionSetup class
-#endif
         public Guid Identifier { get; set; }
 
         /// <summary>

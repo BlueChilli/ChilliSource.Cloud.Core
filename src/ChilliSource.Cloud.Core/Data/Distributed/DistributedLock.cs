@@ -6,14 +6,11 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-#if !NET_4X
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
-#endif
 
 namespace ChilliSource.Cloud.Core.Distributed
 {
-#if !NET_4X
     public class DistributedLockSetup
     {
         public static void OnModelCreating(ModelBuilder modelBuilder)
@@ -35,7 +32,6 @@ namespace ChilliSource.Cloud.Core.Distributed
             return property.GetContainingIndexes().Where(i => i.Properties.Count() == 1 && i.IsUnique).Any();
         }        
     }
-#endif
 
     /// <summary>
     /// Represents a lock instance across multiple machines or processes
@@ -50,11 +46,7 @@ namespace ChilliSource.Cloud.Core.Distributed
         /// <summary>
         /// Resource GUID that needs to be locked
         /// </summary>
-#if NET_4X
-        [Index(IsUnique = true)]
-#else
         //Index is ensured via DistributedLockSetup class
-#endif
         public Guid Resource { get; set; }
 
         /// <summary>

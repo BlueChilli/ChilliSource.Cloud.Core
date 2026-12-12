@@ -102,7 +102,6 @@ namespace ChilliSource.Cloud.Core.Compression
             return outputStream.ToArray();
         }
 
-        #if !NET_4X
         /// <summary>
         /// Add text to a ZipArchive entry object.
         /// </summary>
@@ -131,7 +130,6 @@ namespace ChilliSource.Cloud.Core.Compression
                 }
             }
         }
-        #endif
     }
 
     /// <summary>

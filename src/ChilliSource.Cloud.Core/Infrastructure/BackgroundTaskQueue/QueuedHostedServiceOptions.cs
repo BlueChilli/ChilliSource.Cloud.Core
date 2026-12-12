@@ -1,5 +1,4 @@
-﻿#if !NET_4X
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Text;
 
@@ -32,4 +31,3 @@ namespace ChilliSource.Cloud.Core
         }
     }
 }
-#endif

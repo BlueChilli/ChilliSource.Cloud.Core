@@ -7,15 +7,9 @@ using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
 
-#if NET_4X
-using System.Data.Entity;
-using System.Data.Entity.Core.Metadata.Edm;
-using System.Data.Entity.Infrastructure;
-#else
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
-#endif
 
 namespace ChilliSource.Cloud.Core
 {
@@ -69,11 +63,7 @@ namespace ChilliSource.Cloud.Core
             var keysDefinition = GetPrimaryKeysDefinition(context);
             var getters = keysDefinition.Select(k =>
             {
-#if NET_4X
-                var property = type.GetProperty(k.Name);
-#else
                 var property = k.PropertyInfo;
-#endif
                 if (property == null)
                     throw new ApplicationException($"Property info not found for key name: {k.Name}");
 
@@ -101,21 +91,10 @@ namespace ChilliSource.Cloud.Core
             return new PrimaryKeysMetadata<TDbContext, TEntity>(getters, expressions);
         }
 
-#if NET_4X
-        private static IList<EdmMember> GetPrimaryKeysDefinition(DbContext context)
-        {
-            var typeFullName = typeof(TEntity).FullName;
-            var metadataWs = ((IObjectContextAdapter)context).ObjectContext.MetadataWorkspace;
-            return metadataWs.GetItems<EntityType>(DataSpace.OSpace).Where(item => item.FullName == typeFullName)
-                        .Take(1)
-                        .SelectMany(item => item.KeyMembers).ToList();
-        }
-#else
         private static IReadOnlyList<IProperty> GetPrimaryKeysDefinition(DbContext context)
         {
             return context.Model.FindEntityType(typeof(TEntity)).FindPrimaryKey().Properties;
         }
-#endif
 
         public object[] GetPrimaryKeys(TEntity entity)
         {

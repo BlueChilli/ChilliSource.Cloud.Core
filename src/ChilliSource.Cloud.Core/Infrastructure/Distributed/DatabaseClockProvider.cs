@@ -13,12 +13,8 @@ using Humanizer;
 using System.Data;
 using System.Threading;
 
-#if NET_4X
-using System.Data.Entity;
-#else
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-#endif
 
 namespace ChilliSource.Cloud.Core
 {
@@ -49,11 +45,7 @@ namespace ChilliSource.Cloud.Core
 
             using (var repository = repositoryFactory())
             {
-#if NET_4X
-                _connectionString = repository.Database.Connection.ConnectionString;
-#else
                 _connectionString = repository.DbContext.Database.GetDbConnection().ConnectionString;
-#endif
             }
 
             TaskHelper.WaitSafeSync(async () =>

@@ -160,7 +160,6 @@ namespace ChilliSource.Cloud.Core
             return $"{fileName}?accesskey={key}";
         }
 
-        #if !NET_4X
         public bool IsValidPreSignedUrl(string fileName, string accessKey)
         {
             if (String.IsNullOrEmpty(accessKey)) return false;
@@ -175,7 +174,6 @@ namespace ChilliSource.Cloud.Core
             }
             return false;
         }
-        #endif
 
     }
 }

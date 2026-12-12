@@ -1,5 +1,4 @@
-﻿#if !NET_4X
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Threading;
@@ -17,4 +16,3 @@ namespace ChilliSource.Cloud.Core
         Task<Func<CancellationToken, Task>> DequeueAsync(CancellationToken cancellationToken);
     }
 }
-#endif

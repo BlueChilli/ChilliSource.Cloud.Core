@@ -1,5 +1,4 @@
-﻿#if !NET_4X
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -67,4 +66,3 @@ namespace ChilliSource.Cloud.Core
         }
     }
 }
-#endif

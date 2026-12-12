@@ -3,7 +3,6 @@ Implementation based on MS Enterprise Library 6 – April 2013. https://msdn.mic
 Find the full Microsoft Public License at ThirdPartyLicenses/MS-PL.md 
 */
 
-using Microsoft.Practices.EnterpriseLibrary.TransientFaultHandling;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -31,7 +30,7 @@ namespace ChilliSource.Cloud.Core
             this._innerConnection = sqlConnection;
             this._connectionRetryPolicy = connectionRetryPolicy;
             this._commandRetryPolicy = commandRetryPolicy;
-            this._connectionStringFailoverPolicy = new RetryPolicy<ReliableSqlConnection.NetworkConnectivityErrorDetectionStrategy>(1, TimeSpan.FromMilliseconds(1.0));
+            this._connectionStringFailoverPolicy = new RetryPolicy(new ReliableSqlConnection.NetworkConnectivityErrorDetectionStrategy(), 1, TimeSpan.FromMilliseconds(1.0));
         }
 
         public string ConnectionString

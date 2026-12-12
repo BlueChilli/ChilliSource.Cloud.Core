@@ -1,5 +1,4 @@
-﻿#if !NET_4X
-using ChilliSource.Core.Extensions;
+﻿using ChilliSource.Core.Extensions;
 using RestSharp;
 using System;
 using System.Threading;
@@ -56,4 +55,3 @@ namespace ChilliSource.Cloud.Core
         public string ErrorMessage { get; set; }
     }
 }
-#endif

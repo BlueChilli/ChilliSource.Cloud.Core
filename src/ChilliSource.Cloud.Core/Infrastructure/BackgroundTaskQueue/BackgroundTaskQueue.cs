@@ -1,5 +1,4 @@
-﻿#if !NET_4X
-using Nito.AsyncEx;
+﻿using Nito.AsyncEx;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -33,4 +32,3 @@ namespace ChilliSource.Cloud.Core
         }
     }
 }
-#endif

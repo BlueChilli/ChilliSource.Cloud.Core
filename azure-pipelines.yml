@@ -28,6 +28,14 @@ steps:
   fetchDepth: 0
   fetchTags: true
 
+# The library targets net10.0: install the .NET 10 SDK rather than rely on what the windows-2022
+# image has preinstalled. build.cake builds with dotnet msbuild, so this SDK is the one used.
+- task: UseDotNet@2
+  displayName: 'Use .NET 10 SDK'
+  inputs:
+    packageType: sdk
+    version: 10.x
+
 - task: PowerShell@2
   displayName: 'Cake build, test and publish'
   inputs:

@@ -9,10 +9,6 @@ using System.Threading.Tasks;
 using ChilliSource.Core.Extensions;
 using System.Threading;
 
-#if NET_4X
-using ChilliSource.Cloud.Core.Images;
-using System.Drawing.Imaging;
-#endif
 
 #pragma warning disable CS1998 // Async method lacks 'await' operators and will run synchronously
 namespace ChilliSource.Cloud.Core
@@ -60,27 +56,6 @@ namespace ChilliSource.Cloud.Core
             return command.SetSourceProvider(source);
         }
 
-#if NET_4X
-        public static StorageCommand SetImageSource(this StorageCommand command, Image image)
-        {
-            var source = StorageCommand.CreateSourceProvider(async (CancellationToken) =>
-            {
-                ImageFormat format = null;
-                if (!String.IsNullOrEmpty(command.Extension))
-                {
-                    format = command.Extension.GetImageFormat();
-                }
-                else
-                {
-                    format = image.GetImageFormat();
-                    command.Extension = format.FileExtension();
-                }
-                return image.ToStream(format);
-            }, true);
-
-            return command.SetSourceProvider(source);
-        }
-#endif
 
         public static StorageCommand SetByteArraySource(this StorageCommand command, byte[] byteArray)
         {

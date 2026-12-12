@@ -1,5 +1,4 @@
-﻿#if NET10_0_OR_GREATER
-
+﻿
 using DataTables.AspNet.AspNetCore;
 using DataTables.AspNet.Core;
 using Microsoft.AspNetCore.Mvc;
@@ -26,4 +25,3 @@ public static class IDataTablesRequestExtensions
         => request.GetActionResult(data.UnfilteredCount, data.TotalCount, data);
 }
 
-#endif

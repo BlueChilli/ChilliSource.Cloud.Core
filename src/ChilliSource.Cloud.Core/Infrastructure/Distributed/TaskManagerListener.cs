@@ -8,11 +8,7 @@ using System.Transactions;
 using Nito.AsyncEx;
 using Microsoft.Data.SqlClient;
 
-#if NET_4X
-using System.Data.Entity;
-#else
 using Microsoft.EntityFrameworkCore;
-#endif
 
 namespace ChilliSource.Cloud.Core.Distributed
 {

@@ -184,28 +184,6 @@ namespace ChilliSource.Cloud.Core.Distributed
             if (!IsTaskRunningOrWaiting() || aborted)
                 return;
 
-#if NET_4X
-            if (_taskThread != null)
-            {
-                lock (_localLock)
-                {
-                    //Double-check on purpose
-                    if (_taskThread != null)
-                    {
-                        try
-                        {
-                            ErrorLogHelper.LogMessage($"Task force cancelled - {TaskDefinition.Identifier}", Serilog.Events.LogEventLevel.Error);
-                            aborted = true;
-                            _taskThread.Abort();
-                        }
-                        catch (Exception ex)
-                        {
-                            ex.LogException();
-                        }
-                    }
-                }
-            }
-#endif
 
             if (!aborted)
             {

@@ -1,5 +1,4 @@
-﻿#if !NET_4X
-using Microsoft.Extensions.Hosting;
+﻿using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using System;
@@ -140,4 +139,3 @@ namespace ChilliSource.Cloud.Core
         }
     }
 }
-#endif

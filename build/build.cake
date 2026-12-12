@@ -95,7 +95,10 @@ var isTeamCity = BuildSystem.TeamCity.IsRunningOnTeamCity;
 var isRunningOnUnix = IsRunningOnUnix();
 var isRunningOnWindows = IsRunningOnWindows();
 var teamCity = BuildSystem.TeamCity;
-var isAzurePipelines = BuildSystem.AzurePipelines.IsRunningOnAzurePipelines;
+// Cake reports a Microsoft-hosted agent (vmImage, which is what this pipeline uses) as
+// AzurePipelinesHosted, and only a self-hosted agent as AzurePipelines, so checking the
+// latter alone reports "none" on every build this pipeline actually runs.
+var isAzurePipelines = BuildSystem.IsRunningOnAzurePipelines || BuildSystem.IsRunningOnAzurePipelinesHosted;
 var isCI = isTeamCity || isAzurePipelines;
 
 // Branch ref. TeamCity publishes Git_Branch, Azure Pipelines publishes BUILD_SOURCEBRANCH.
@@ -248,36 +251,33 @@ Action<string> build = (solution) =>
     Information("Building {0}", solution);
 	using(BuildBlock("Build")) 
 	{			
-		MSBuild(solution, settings => { 
-				settings
+		// dotnet msbuild, not Visual Studio's: the .NET 10 SDK needs MSBuild 18, newer than VS 2022 ships.
+		var settings = new DotNetCoreMSBuildSettings()
 				.SetConfiguration(configuration)
 	            .WithTarget("restore;pack")
 		        .WithProperty("PackageOutputPath",  MakeAbsolute(Directory(artifactDirectory)).ToString())
     			.WithProperty("NoWarn", "1591") // ignore missing XML doc warnings
 				.WithProperty("TreatWarningsAsErrors", treatWarningsAsErrors.ToString())
 			    .WithProperty("Version", nugetVersion.ToString())
-			    .WithProperty("Authors",  "\"" + string.Join(" ", authors) + "\"")
-			    .WithProperty("Copyright",  "\"" + copyright + "\"")
-			    .WithProperty("PackageProjectUrl",  "\"" + githubUrl + "\"")
-			    .WithProperty("PackageIconUrl",  "\"" + iconUrl + "\"")
-			    .WithProperty("PackageLicenseUrl",  "\"" + licenceUrl + "\"")
-			    .WithProperty("PackageTags",  "\"" + string.Join(" ", tags) + "\"")
-			    .WithProperty("PackageReleaseNotes",  "\"" +  string.Format("{0}/releases", githubUrl) + "\"")
-			  	.SetVerbosity(Verbosity.Minimal)
-				.SetNodeReuse(false);
-				
-				settings.ToolVersion = MSBuildToolVersion.VS2022;
+			    .WithProperty("Authors",  string.Join(" ", authors))
+			    .WithProperty("Copyright",  copyright)
+			    .WithProperty("PackageProjectUrl",  githubUrl)
+			    .WithProperty("PackageIconUrl",  iconUrl)
+			    .WithProperty("PackageLicenseUrl",  licenceUrl)
+			    .WithProperty("PackageTags",  string.Join(" ", tags))
+			    .WithProperty("PackageReleaseNotes",  string.Format("{0}/releases", githubUrl));
 
-				var msBuildLogger = GetMSBuildLoggerArguments();
-			
-				if(!string.IsNullOrEmpty(msBuildLogger)) 
-				{
-					Information("Using custom MSBuild logger: {0}", msBuildLogger);
-					settings.ArgumentCustomization = arguments =>
-					arguments.Append(string.Format("/logger:{0}", msBuildLogger));
-				}
-			});
-    };		
+		var msBuildLogger = GetMSBuildLoggerArguments();
+
+		if(!string.IsNullOrEmpty(msBuildLogger))
+		{
+			Information("Using custom MSBuild logger: {0}", msBuildLogger);
+			settings.ArgumentCustomization = arguments =>
+			arguments.Append(string.Format("/logger:{0}", msBuildLogger));
+		}
+
+		DotNetCoreMSBuild(solution, settings);
+    };
 
 };
 
@@ -376,10 +376,10 @@ Task("RunUnitTests")
 			Configuration = configuration
 		};
 
-		//DotNetCoreTest(settings, testProject,  new XUnit2Settings {
-		//	OutputDirectory = artifactDirectory,
-        //    XmlReportV1 = false
-		//});
+		DotNetCoreTest(settings, testProject,  new XUnit2Settings {
+			OutputDirectory = artifactDirectory,
+            XmlReportV1 = false
+		});
 	};
 });
 

@@ -1,5 +1,4 @@
-﻿#if !NET_4X
-using System;
+﻿using System;
 using NetTopologySuite.Geometries;
 
 namespace ChilliSource.Cloud.Core
@@ -30,4 +29,3 @@ namespace ChilliSource.Cloud.Core
         }
     }
 }
-#endif

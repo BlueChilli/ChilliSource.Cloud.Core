@@ -67,5 +67,30 @@ namespace ChilliSource.Cloud.Core.Email
             return emailAddress.Contains('@') ? emailAddress.Split('@')[0] : null;
         }
 
+        /// <summary>
+        /// Returns the first valid email address among <paramref name="emails"/>. When a value is not a valid address on its own,
+        /// its first part before ; , + or ( is tried. Null and empty values are skipped.
+        /// </summary>
+        /// <returns>The first valid address, or null when there is none.</returns>
+        public static string ValidEmail(params string[] emails)
+        {
+            if (emails == null) return null;
+
+            var separators = new[] { ';', ',', '+', '(' };
+            foreach (var email in emails)
+            {
+                if (String.IsNullOrWhiteSpace(email)) continue;
+                if (email.IsValidEmailAddress()) return email;
+
+                foreach (var separator in separators)
+                {
+                    var firstSplit = email.Split(separator)[0].Trim();
+                    if (firstSplit.IsValidEmailAddress()) return firstSplit;
+                }
+            }
+
+            return null;
+        }
+
     }
 }
