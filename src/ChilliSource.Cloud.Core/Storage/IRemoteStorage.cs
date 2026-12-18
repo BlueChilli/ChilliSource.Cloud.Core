@@ -15,6 +15,17 @@ namespace ChilliSource.Cloud.Core
         Task DeleteAsync(string fileToDelete, CancellationToken cancellationToken);
         Task<FileStorageResponse> GetContentAsync(string fileName, CancellationToken cancellationToken);
         Task<bool> ExistsAsync(string fileName, CancellationToken cancellationToken);
+
+        /// <summary>
+        /// Retrieves a file if it exists. Returns null when the file does not exist.
+        /// Providers can override this to avoid the separate exists check.
+        /// </summary>
+        async Task<FileStorageResponse> TryGetContentAsync(string fileName, CancellationToken cancellationToken)
+        {
+            if (!await ExistsAsync(fileName, cancellationToken).ConfigureAwait(false)) return null;
+
+            return await GetContentAsync(fileName, cancellationToken).ConfigureAwait(false);
+        }
         Task<IFileStorageMetadataResponse> GetMetadataAsync(string fileName, CancellationToken cancellationToken);
         string GetPreSignedUrl(string fileName, TimeSpan expiresIn);
     }

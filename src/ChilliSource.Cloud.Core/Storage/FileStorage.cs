@@ -155,13 +155,18 @@ namespace ChilliSource.Cloud.Core
 
         public async Task<FileStorageResponse> GetContentAsync(string fileName, StorageEncryptionKeys encryptionKeys, CancellationToken cancellationToken)
         {
+            var response = await _storage.GetContentAsync(fileName, cancellationToken)
+                                 .IgnoreContext();
+
+            return await ReadContentAsync(response, encryptionKeys, cancellationToken).IgnoreContext();
+        }
+
+        private static async Task<FileStorageResponse> ReadContentAsync(FileStorageResponse response, StorageEncryptionKeys encryptionKeys, CancellationToken cancellationToken)
+        {
             Stream contentStream = null;
             Stream returnStream = null;
             try
             {
-                var response = await _storage.GetContentAsync(fileName, cancellationToken)
-                                     .IgnoreContext();
-
                 contentStream = response.Stream;
                 int contentLength = (int)response.ContentLength;
 
@@ -232,9 +237,10 @@ namespace ChilliSource.Cloud.Core
         {
             if (String.IsNullOrEmpty(fileName)) return null;
 
-            if (!await _storage.ExistsAsync(fileName, cancellationToken).IgnoreContext()) return null;
+            var response = await _storage.TryGetContentAsync(fileName, cancellationToken).IgnoreContext();
+            if (response == null) return null;
 
-            return await GetContentAsync(fileName, encryptionKeys, cancellationToken).IgnoreContext();
+            return await ReadContentAsync(response, encryptionKeys, cancellationToken).IgnoreContext();
         }
 
         public string GetPreSignedUrl(string fileName, TimeSpan expiresIn)
