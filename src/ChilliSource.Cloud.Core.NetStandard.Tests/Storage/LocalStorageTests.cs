@@ -43,6 +43,36 @@ namespace ChilliSource.Cloud.Core.NetStandard.Tests
             accessKey = url.Substring(url.IndexOf('=') + 1);
             Assert.False(remoteStorage.IsValidPreSignedUrl(filename, accessKey));
         }
+
+        [Fact]
+        public async Task TryGetContentAsync_ReturnsContentOrNull()
+        {
+            var remoteStorage = new LocalStorageProvider(new LocalStorageConfiguration()
+            {
+                BasePath = "./testlocalstorage"
+            });
+
+            IFileStorage storage = FileStorageFactory.Create(remoteStorage);
+
+            Assert.Null(await storage.TryGetContentAsync($"{Guid.NewGuid()}.txt"));
+            Assert.Null(await storage.TryGetContentAsync(null));
+
+            var fileName = await storage.SaveAsync(new StorageCommand() { Extension = ".txt", ContentType = "text/plain" }.SetStreamSource(new MemoryStream(Encoding.UTF8.GetBytes("hello"))));
+            try
+            {
+                var response = await storage.TryGetContentAsync(fileName);
+
+                Assert.NotNull(response);
+                using (var reader = new StreamReader(response.Stream))
+                {
+                    Assert.Equal("hello", reader.ReadToEnd());
+                }
+            }
+            finally
+            {
+                await storage.DeleteAsync(fileName);
+            }
+        }
     }
 
 }

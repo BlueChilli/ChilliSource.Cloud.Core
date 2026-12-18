@@ -117,6 +117,14 @@ namespace ChilliSource.Cloud.Core
         /// <returns>Returns whether the file exists or not.</returns>
         Task<bool> ExistsAsync(string fileName, CancellationToken cancellationToken = default(CancellationToken));
 
+        /// <summary>
+        /// Retrieves a file from the remote storage if it exists.
+        /// </summary>
+        /// <param name="fileName">Remote file path</param>
+        /// <param name="encryptionKeys">(Optional) Specifies encryption keys if the file is encrypted.</param>
+        /// <returns>The file content, or null when the file does not exist.</returns>
+        Task<FileStorageResponse> TryGetContentAsync(string fileName, StorageEncryptionKeys encryptionKeys = null, CancellationToken cancellationToken = default(CancellationToken));
+
         string GetPreSignedUrl(string fileName, TimeSpan expiresIn);
     }
 }

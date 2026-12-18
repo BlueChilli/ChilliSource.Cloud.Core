@@ -228,6 +228,15 @@ namespace ChilliSource.Cloud.Core
             return _storage.ExistsAsync(fileName, cancellationToken);
         }
 
+        public async Task<FileStorageResponse> TryGetContentAsync(string fileName, StorageEncryptionKeys encryptionKeys, CancellationToken cancellationToken)
+        {
+            if (String.IsNullOrEmpty(fileName)) return null;
+
+            if (!await _storage.ExistsAsync(fileName, cancellationToken).IgnoreContext()) return null;
+
+            return await GetContentAsync(fileName, encryptionKeys, cancellationToken).IgnoreContext();
+        }
+
         public string GetPreSignedUrl(string fileName, TimeSpan expiresIn)
         {
             return _storage.GetPreSignedUrl(fileName, expiresIn);
