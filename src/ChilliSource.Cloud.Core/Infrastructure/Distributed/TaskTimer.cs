@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 
 namespace ChilliSource.Cloud.Core;
 
@@ -62,6 +63,7 @@ public class TaskTimer
     private readonly List<Timing> _timings = [];
     private long _lastStepMs;
     private long _lastSignalMs;
+    private string _lastStep;
 
     /// <summary>Starts the timer.</summary>
     /// <param name="name">The task name, used in the log messages.</param>
@@ -148,6 +150,7 @@ public class TaskTimer
         var taken = now - _lastStepMs;
         StepCount++;
         UnlistedSteps++;
+        _lastStep = step;
 
         if (taken < StepThresholdMs)
         {
@@ -183,7 +186,9 @@ public class TaskTimer
 
         if (gap >= SignalThrottleMs)
         {
-            executionInfo.SendAliveSignal();
+            //Through the tracked wrapper the signal would be recorded twice
+            var target = executionInfo is TrackedExecutionInfo tracked && tracked.Timer == this ? tracked.Inner : executionInfo;
+            target.SendAliveSignal();
             _lastSignalMs = _sw.ElapsedMilliseconds;
             AliveSignalCount++;
         }
@@ -229,6 +234,45 @@ public class TaskTimer
         if (Overran) level = LogEventLevel.Error;
 
         Serilog.Log.Write(level, template, Name, ElapsedMs, MaxSignalGapMs, MaxSignalGapStep, AliveCycleMs, AliveSignalCount, StepCount, UnlistedSteps, UnlistedMs, _timings);
+    }
+
+    /// <summary>
+    /// Wraps <paramref name="executionInfo"/> so alive signals sent by code that doesn't know about this timer, such as an
+    /// API client paging through results, still reset the gap. Without it the next checkpoint's gap includes time the
+    /// manager saw as alive, and the summary can report an overrun that never happened. Pass the wrapper down in place of
+    /// the original. Null stays null, so interactive calls are unchanged.
+    /// </summary>
+    public ITaskExecutionInfoAsync Track(ITaskExecutionInfoAsync executionInfo)
+    {
+        if (executionInfo == null || executionInfo is TrackedExecutionInfo tracked && tracked.Timer == this) return executionInfo;
+        return new TrackedExecutionInfo(this, executionInfo);
+    }
+
+    private void RecordAliveSignal()
+    {
+        var gap = SinceAliveSignalMs;
+        if (TracksAliveSignals && gap > MaxSignalGapMs)
+        {
+            MaxSignalGapMs = gap;
+            MaxSignalGapStep = $"inside the step after [{_lastStep ?? "start"}]";
+        }
+        _lastSignalMs = _sw.ElapsedMilliseconds;
+        AliveSignalCount++;
+    }
+
+    private sealed class TrackedExecutionInfo(TaskTimer timer, ITaskExecutionInfoAsync inner) : ITaskExecutionInfoAsync
+    {
+        public TaskTimer Timer => timer;
+        public ITaskExecutionInfoAsync Inner => inner;
+        public bool IsCancellationRequested => inner.IsCancellationRequested;
+        public CancellationToken CancellationToken => inner.CancellationToken;
+        public TaskRunInfo Run => inner.Run;
+
+        public void SendAliveSignal()
+        {
+            inner.SendAliveSignal();
+            timer.RecordAliveSignal();
+        }
     }
 
     /// <summary>The elapsed time and listed steps, for debugging.</summary>

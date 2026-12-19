@@ -172,5 +172,50 @@ namespace ChilliSource.Cloud.Core.Tests
             Assert.True(timer.Overran);
             Assert.True(timer.WorthReporting);
         }
+
+        [Fact]
+        public void ASignalSentThroughTheTrackedWrapperResetsTheGap()
+        {
+            var info = new FakeExecutionInfo();
+            var timer = new TaskTimer("test", signalThrottle: TimeSpan.FromMinutes(5));
+            var tracked = timer.Track(info);
+
+            Thread.Sleep(80);
+            tracked.SendAliveSignal(); //an API client signalling on its own, between checkpoints
+            timer.Cancelled(tracked, "after the API call");
+
+            //The manager saw the signal, so the checkpoint's gap starts from it, not from the timer's start.
+            Assert.Equal(1, info.SignalCount);
+            Assert.Equal(1, timer.AliveSignalCount);
+            Assert.True(timer.MaxSignalGapMs >= 80, $"expected the 80 ms before the signal to be recorded, was {timer.MaxSignalGapMs} ms");
+            Assert.Equal("inside the step after [start]", timer.MaxSignalGapStep);
+            Assert.True(timer.SinceAliveSignalMs < 80);
+        }
+
+        [Fact]
+        public void ACheckpointThroughTheTrackedWrapperSignalsOnce()
+        {
+            var info = new FakeExecutionInfo();
+            var timer = new TaskTimer("test", signalThrottle: TimeSpan.Zero);
+            var tracked = timer.Track(info);
+
+            timer.Cancelled(tracked, "step");
+
+            Assert.Equal(1, info.SignalCount);
+            Assert.Equal(1, timer.AliveSignalCount);
+        }
+
+        [Fact]
+        public void TrackingPassesCancellationThroughAndKeepsNull()
+        {
+            var info = new FakeExecutionInfo { IsCancellationRequested = true };
+            var timer = new TaskTimer("test");
+            var tracked = timer.Track(info);
+
+            Assert.True(tracked.IsCancellationRequested);
+            Assert.True(timer.Cancelled(tracked, "step"));
+            Assert.Same(tracked, timer.Track(tracked));
+            Assert.Null(timer.Track(null));
+        }
     }
 }
